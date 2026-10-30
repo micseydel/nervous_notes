@@ -20,7 +20,7 @@ class Orchestrator(NervousNote):
         # this runs in the spawner's context, whereas on_start runs in the actor thread
         super().__init__(note_name, *args, **kwargs)
 
-        self.scripts_dir = scripts_dir
+        self.scripts_dir = os.path.abspath(scripts_dir)
         self.libraries_dir = libraries_dir
         self.started = []
         self.deploy_debug_notes = deploy_debug_notes

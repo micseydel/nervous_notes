@@ -53,7 +53,7 @@ class NoteEmbeddedScript(NervousNote):
 
         self.script_wrapper = NoteEmbeddedScriptHarness(self.actor_ref, self.my_note,
                                                         self.topic, self.mqtt,
-                                                        self.support.vault_router)
+                                                        self.support.nervous_note_router)
         self.script_wrapper.on_start()
 
     def on_receive(self, message):
@@ -85,8 +85,8 @@ class NoteEmbeddedScript(NervousNote):
 
 
 class NoteEmbeddedScriptHarness(ScriptHarness):
-    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, vault_router: ActorRef):
-        super().__init__(actor_ref, my_note, topic, mqtt, vault_router, f"{my_note.note_path}#Code")
+    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, nervous_note_router: ActorRef):
+        super().__init__(actor_ref, my_note, topic, mqtt, nervous_note_router, f"{my_note.note_path}#Code")
 
     def get_script(self) -> str:
         with open(self.my_note.note_path) as f:

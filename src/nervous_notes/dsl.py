@@ -9,6 +9,7 @@ import json
 import datetime
 import re
 from time import ctime, sleep
+from typing import Any
 
 import requests
 from pykka import ActorRef
@@ -62,3 +63,7 @@ def on_timer(key: str, payload: object) -> None: pass
 
 
 def publish_to_ntfy(channel: str, message: str) -> None: pass
+
+
+def batch_publish_to_nervous_note(note_id: str, messages: list[Any]) -> None:
+    pass

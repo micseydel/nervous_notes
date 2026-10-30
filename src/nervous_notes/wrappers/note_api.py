@@ -246,8 +246,6 @@ def _raw_note_to_frontmatter_and_markdown(raw_note_lines) -> Tuple[str | None, s
             frontmatter_lines.append(line)
 
         frontmatter = ''.join(frontmatter_lines)
-    else:
-        raise Exception("no end to frontmatter")
 
     markdown = ''.join(raw_note_lines)  # remaining
     return frontmatter, markdown

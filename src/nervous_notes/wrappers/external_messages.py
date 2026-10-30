@@ -86,6 +86,7 @@ class ExternalMessages(pykka.ThreadingActor):
         if isinstance(msg, MqttSubscription):
             if self.mqtt_client is not None:
                 logging.debug(f"Subscribing to {msg.topic}: {msg.subscriber}")
+                # FIXME: how best to handle a user accidentally providing a list typed topic?
                 self.mqtt_client.subscribe(msg.topic)
                 self.subscribers[msg.topic].add(msg.subscriber)
                 self.my_note.append(f"- \\[{ctime()}] subscribed to `{msg.topic}`: {msg.subscriber}\n")
@@ -93,8 +94,12 @@ class ExternalMessages(pykka.ThreadingActor):
                 logging.warning(f"Ignoring subscription to {msg.topic}, no mqtt config")
         elif isinstance(msg, MqttPublish):
             if self.mqtt_client is not None:
-                self.mqtt_client.publish(msg.topic, msg.payload)
-                logging.debug(f"published {len(msg.payload)} bytes to `{msg.topic}`")
+                try:
+                    self.mqtt_client.publish(msg.topic, msg.payload)
+                except Exception as e:
+                    logging.exception(f"Failed to publish {msg.topic} ({type(msg.topic)}): {e}")
+                else:
+                    logging.debug(f"published {len(msg.payload)} bytes to `{msg.topic}`")
             else:
                 logging.warning(f"Ignoring publish to {msg.topic}, no mqtt config")
         else:

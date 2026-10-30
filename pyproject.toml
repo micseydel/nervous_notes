@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nervous-notes"
-version = "0.0.2"
+version = "0.0.3"
 authors = [
   { name="Michael Seydel", email="contact@micseydel.me" },
 ]
@@ -20,8 +20,9 @@ license-files = ["LICEN[CS]E*"]
 dependencies = [
 	"pykka==4.4.2",
 	"ruamel.yaml==0.19.1",
-	"paho-mqtt==2.1.0",
 	"watchdog==6.0.0",
+	# FIXME: make these optional
+	"paho-mqtt==2.1.0",
 	"requests==2.34.2",
 ]
 

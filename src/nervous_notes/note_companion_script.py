@@ -8,6 +8,7 @@ from pykka import ActorRef, ActorDeadError
 from watchdog.events import FileModifiedEvent, FileCreatedEvent
 
 from .nervous_note import NervousNote, MqttWrapper
+from .nervous_note_router import BatchPublishToNervousNote, PublishToNervousNote
 from .wrappers.note_api import NoteAPI
 from .wrappers.scripting import ScriptHarness, ScriptPath
 from .wrappers.external_messages import MqttPublish
@@ -33,7 +34,7 @@ class NoteCompanionScript(NervousNote):
             self.script_wrapper = ScriptedNoteHarness(
                 self.actor_ref, self.my_note,
                 self.topic, self.mqtt,
-                self.support.vault_router,
+                self.support.nervous_note_router,
                 self.script_path,
             )
             self.script_wrapper.on_start()
@@ -53,6 +54,9 @@ class NoteCompanionScript(NervousNote):
         elif message == "SCRIPT_MODIFIED":
             logging.info(f"Hot reloading [[{self.note_name}]]")
             self.script_wrapper.compile_script(this_is_a_recompile=True)
+        elif isinstance(message, (PublishToNervousNote, BatchPublishToNervousNote)):
+            # FIXME: worth renaming script_wrapper.on_other_message if it's really this specific?
+            self.script_wrapper.on_other_message(message)
         else:
             try:
                 message_type, key, payload = message
@@ -117,6 +121,7 @@ class NoteCompanionScriptsManager(NervousNote):
                             logging.warning(f"{maybe_note_name} was not in {list(self.nervous_notes.keys())}")
                             raise
                         except ActorDeadError:
+                            # FIXME: do I need to log the exception here, or just an error?
                             logging.exception(f"{maybe_note_name} is dead, could not send a FileModifiedEvent to it")
                         logging.warning(f"NOT HOT RELOADING {message.src_path}")  # FIXME - it DOES get hotreloaded, doesn't it?
                     else:
@@ -130,21 +135,23 @@ class NoteCompanionScriptsManager(NervousNote):
             if message.src_path.startswith(self.support.vault_path):
                 pass  # FIXME - on_note_created event?
             elif message.src_path.startswith(self.scripts_dir):
-                script_path_to_wake = message.src_path
-                note_name: str = os.path.splitext(os.path.split(script_path_to_wake)[1])[0]
-                if note_name in self.nervous_notes:
-                    logging.warning(f"Got a file created event for script {script_path_to_wake} but it was already created (ignoring)")
-                else:
-                    logging.info(f"Detected new script {script_path_to_wake}, loading it and adding it for hotreloading...")
-                    actor_ref = NoteCompanionScript.wake(
-                        note_name,
-                        ScriptPath(self.scripts_dir, note_name)
-                    )
-                    self.nervous_notes[note_name] = actor_ref
-                    self.__update_note()
+                # FIXME: gate starting new .py scripts behind [[Note Companion Scripts Manager]]
+                logging.warning(f"Ignoring {message.src_path}, restart the app to load the new script")
+                # script_path_to_wake = message.src_path
+                # note_name: str = os.path.splitext(os.path.split(script_path_to_wake)[1])[0]
+                # if note_name in self.nervous_notes:
+                #     logging.warning(f"Got a file created event for script {script_path_to_wake} but it was already created (ignoring)")
+                # else:
+                #     logging.info(f"Detected new script {script_path_to_wake}, loading it and adding it for hotreloading...")
+                #     actor_ref = NoteCompanionScript.wake(
+                #         note_name,
+                #         ScriptPath(self.scripts_dir, note_name)
+                #     )
+                #     self.nervous_notes[note_name] = actor_ref
+                #     self.__update_note()
             else:
-                logging.warning(
-                    f"unexpected new path `{message.src_path}` (did not start with scripts dir `{self.scripts_dir}` or vault dir `{self.support.vault_path}`)")
+                logging.warning(f"unexpected new path `{message.src_path}` (did not start with scripts dir `{self.scripts_dir}` or "
+                                f"vault dir `{self.support.vault_path}`)")
         elif isinstance(message, MqttPublish):
             self.on_mqtt_message(message.topic, message.payload)
         else:
@@ -172,22 +179,22 @@ class NoteCompanionScriptsManager(NervousNote):
 
 
 class ScriptedNoteHarness(ScriptHarness):
-    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, vault_router: ActorRef, script_path: ScriptPath):
-        super().__init__(actor_ref, my_note, topic, mqtt, vault_router, script_path)
+    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, nervous_note_router: ActorRef, script_path: ScriptPath):
+        super().__init__(actor_ref, my_note, topic, mqtt, nervous_note_router, script_path)
         self._scripts = []
-        self.script_scope["wake"] = self.__wake_subordinate
+        self.script_scope["wake"] = self.__wake
         self.script_scope["TemplateScript"] = TemplateScript
 
-    def __wake_subordinate(self, filename: str, template_script: TemplateScript) -> ActorRef:
+    def __wake(self, filename: str, template_script: TemplateScript) -> ActorRef:
         if isinstance(template_script, TemplateScript):
-            script = NoteCompanionScript.wake(  # FIXME: fk wake->start if possible!
+            script = NoteCompanionScript.wake(
                 filename,
                 ScriptPath(os.path.join(self.script_path.scripts_dir, "templates"), template_script.script_name)
             )
             self._scripts.append(script)
             return script
         else:
-            raise NotImplementedError
+            raise NotImplementedError(f"Only TemplateScript templates are supported currently")
 
     def get_script(self) -> str:
         with open(self.script_path.script_path) as f:

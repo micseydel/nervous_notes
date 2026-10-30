@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING  # FIXME: remove
 from pykka import ActorRef
 
 from ..util import Clock, TimeUtil
-from ..vault_router import Subscribe, Publish
+from ..nervous_note_router import NervousNoteSubscription, PublishToNervousNote, BatchPublishToNervousNote
 from ..nervous_note import MqttWrapper
 from ..wrappers.note_api import NoteAPI, datetimestamped_markdown_list_line, timestamped_markdown_list_line
 
@@ -34,7 +34,7 @@ class ScriptPath:
 class ScriptHarness:
     my_note: NoteAPI
 
-    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, vault_router: ActorRef, script_path: ScriptPath):
+    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, nervous_note_router: ActorRef, script_path: ScriptPath):
         self.my_note = my_note
         self.script_path = script_path
         self.actor_ref = actor_ref
@@ -64,8 +64,9 @@ class ScriptHarness:
             "cancel_timer": self.cancel_timer,
             "datetimestamped_markdown_list_line": datetimestamped_markdown_list_line,
             "timestamped_markdown_list_line": timestamped_markdown_list_line,
-            "subscribe_internal": lambda t, s: vault_router.tell(Subscribe(t, s)),
-            "publish_internal": lambda t, p: vault_router.tell(Publish(t, p)),
+            # "snoop_on_nervous_note": lambda nid, s: nervous_note_router.tell(NervousNoteSubscription(nid, s)),
+            "publish_to_nervous_note": lambda nid, p: nervous_note_router.tell(PublishToNervousNote(nid, p)),
+            "batch_publish_to_nervous_note": lambda nid, batch: nervous_note_router.tell(BatchPublishToNervousNote.of(nid, batch)),
             "publish_to_ntfy": publish_to_ntfy,
             "next_occurrence": timeutil.next_occurrence,
             "seconds_until": timeutil.seconds_until,
@@ -78,6 +79,7 @@ class ScriptHarness:
             "on_start": lambda: None,
             "on_timer": lambda key, payload: None,
             "on_stop": lambda: None,
+            "on_other_message": lambda: None,
         }
 
         self.prior_script = None
@@ -120,8 +122,12 @@ class ScriptHarness:
             else:
                 logging.info(f"{self.script_path} compilation complete, executing to update the scope now...")
             # this may update the scope with potentially new on* event functions
-            exec(self.compiled_script, self.script_scope)
-            self.prior_script = script
+            try:
+                exec(self.compiled_script, self.script_scope)
+            except Exception as e:
+                logging.exception(f"Failed to compile {self.script_path} ({e})")
+            else:
+                self.prior_script = script
 
     def on_start(self) -> None:
         try:
@@ -150,6 +156,12 @@ class ScriptHarness:
 
     def on_stop(self) -> None:
         logging.info(f"stopping ScriptHarness")
+
+    def on_other_message(self, message) -> None:
+        try:
+            self.script_scope["on_other_message"](message)
+        except Exception as e:
+            logging.exception(f"on_other_message call failed {e}")
 
 
 # FIXME: move to "services" or something, with weather, PurpleAir, etc

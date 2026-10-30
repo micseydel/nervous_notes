@@ -32,6 +32,16 @@ this_is: yaml
 
 FIXME `--library`
 
+
+### Companion scripts and the DSL
+
+- on_start
+- on_note_modified
+- on_mqtt_message
+- on_timer
+- on_message (or is it on_other_message? different from on_receive)
+- on_stop
+
 ## Glossary
 
 - FIXME
@@ -51,10 +61,6 @@ FIXME `--library`
 ## Note API
 
 - FIXME (placeholder)
-
-## Polyglot programming
-
-This module currently includes mqtt support, which allows for sending messages between programs in different languages.
 
 ## Knowledge Based Programming
 
@@ -82,8 +88,10 @@ I originally implemented this in Scala, where I called it "[woke notes](https://
 
 ## Future work
 
+- remove all FIXMEs from the code
 - remove mqtt as a default dependency, and make it, kafka, and rabbitmq [optional dependencies](https://setuptools.pypa.io/en/latest/userguide/dependency_management.html#optional-dependencies)
   - maybe a "whisper" optional dependency for AI transcription (since this was one of my primary use-cases)
+  - ntfy doesn't need to be core either, so `requests` could similarly be made an optional dependency
 - similar modules for other languages/platforms (e.g. JVM, Javascript, Go, etc.) to improve polyglot support
 - is Obsidian Canvas rich enough to wire actors together into flows?
 - improved isolation between companion notes
@@ -91,3 +99,8 @@ I originally implemented this in Scala, where I called it "[woke notes](https://
 - replace Pykka with something more Akka-like
   - this would likely be an _enormous_ undertaking
 - support actor-scoped `--library` imports, so that hot-reloading of imports can work
+- Change .wake() class method design
+  - Don't bother trying for a uniform interface with pykka anymore
+  - ...because wake()ing is idempotent, has a different semantic
+  - Jumping to the wake() implementation is confusing
+  - Composition instead of inheritance?

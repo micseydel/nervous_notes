@@ -1,12 +1,13 @@
-import logging
 import os
+import logging
+import threading
 from typing import TypeVar, Any, ClassVar
 
 import pykka
 from pykka import Actor, ActorRef
 from watchdog.events import FileModifiedEvent, FileCreatedEvent
 
-from .vault_router import VaultRouter
+from .nervous_note_router import NervousNoteRouter, MessageBatch, NervousNoteSubscription
 from .wrappers.note_api import NoteAPI, PrimitiveNoteAPI
 from .wrappers.external_messages import MqttPublish, MqttSubscription, MqttConfig, ExternalMessages
 from .wrappers.file_watcher import VaultWatcher, VaultNoteSubscription
@@ -32,7 +33,10 @@ class NervousNoteSupport:
     vault_name: str = None
     file_path = None
     external_messages_actor_ref = None
-    vault_router = None
+    nervous_note_router = None
+
+    actor_cache: dict[str, ActorRef] = {}
+    lock = threading.Lock()
 
     def __init__(self, vault_path: str, mqtt_config: MqttConfig):
         self.vault_path = vault_path
@@ -41,12 +45,24 @@ class NervousNoteSupport:
         self.vault_watcher = VaultWatcher.start(self.vault_path)
         self.file_path = os.path.join(self.vault_path, "Nervous Notes Mqtt Orchestrator.md")
         self.external_messages_actor_ref = ExternalMessages.start(mqtt_config, self.file_path)
-        self.vault_router = VaultRouter.start()
+        self.nervous_note_router = NervousNoteRouter.start()
+
+    def wake(self, cls, note_name: str, *args: Any, **kwargs: Any):
+        with self.lock:
+            if note_name in self.actor_cache:
+                logging.warning(f"[nervous_note.wake] Fetching {note_name} from cache, ignoring *args and **kwargs: {args} {kwargs}")
+                # FIXME: send *args and **kwargs to the actor to let it know about the double-wake?
+                #  should also document/rename wake being different from start() (which also answers the uniform interface question)
+                return self.actor_cache[note_name]
+            else:
+                actor_ref = cls.start(note_name, *args, **kwargs)
+                self.actor_cache[note_name] = actor_ref
+                return actor_ref
 
     def stop(self):
         self.vault_watcher.stop()
         self.external_messages_actor_ref.stop()
-        self.vault_router.stop()
+        self.nervous_note_router.stop()
 
 
 class NervousNote(pykka.ThreadingActor):
@@ -58,7 +74,8 @@ class NervousNote(pykka.ThreadingActor):
             vault_path: str,
             mqtt_config: MqttConfig,
     ):
-        assert cls.support is None, "Background actors already started"  # FIXME: make this idempotent?
+        # FIXME: make this idempotent? probably not, but document in a [[Design Decisions]] note
+        assert cls.support is None, "Background actors already started"
         cls.support = NervousNoteSupport(vault_path, mqtt_config)
 
     @classmethod
@@ -77,14 +94,17 @@ class NervousNote(pykka.ThreadingActor):
     ) -> ActorRef[Actor]:
         assert cls.support is not None, "Did you run NervousNote.start_background_actors(vault_path, mqtt_config)?"
 
-        # .start() comes from pykka.ThreadingActor
-        actor_ref = cls.start(note_name,
-                              # e.g. this is where e.g. ScriptedNote.scripts_dir gets passed through
-                              *args, **kwargs)
+        # idempotency - grab from cache if existing
+        actor_ref = cls.support.wake(cls, note_name,
+                                     # e.g. this is where e.g. ScriptedNote.scripts_dir gets passed through
+                                     *args, **kwargs)
 
         # a NervousNote adds events from mqtt and note updates
         # FIXME: ...and timers??!
+        # FIXME: this is more convenient for a batch publisher anyway since the default_topic is more complicated than the note name
         cls.support.vault_watcher.tell(VaultNoteSubscription(note_name, actor_ref))
+
+        cls.support.nervous_note_router.tell(NervousNoteSubscription(note_name, actor_ref))
 
         default_topic = _default_topic(cls.support.vault_name, note_name)
         cls.support.external_messages_actor_ref.tell(MqttSubscription(default_topic, actor_ref))

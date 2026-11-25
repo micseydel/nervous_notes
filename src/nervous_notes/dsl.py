@@ -8,11 +8,11 @@ import logging
 import json
 import datetime
 import re
+import typing
 from time import ctime, sleep
-from typing import Any
 
 import requests
-from pykka import ActorRef
+import pykka
 
 from .note_companion_script import TemplateScript
 from .util import TimeUtil, Clock
@@ -35,7 +35,7 @@ today = _clock.today
 
 
 # may be expanded beyond template scripts
-def wake(notename: str, template_script_name: TemplateScript) -> ActorRef: pass
+def wake(notename: str, template_script_name: TemplateScript) -> pykka.ActorRef: pass
 
 
 def set_timer(delay_seconds: float | int, payload: bytes | None = None, key: str | None = None) -> None: pass
@@ -65,5 +65,5 @@ def on_timer(key: str, payload: object) -> None: pass
 def publish_to_ntfy(channel: str, message: str) -> None: pass
 
 
-def batch_publish_to_nervous_note(note_id: str, messages: list[Any]) -> None:
+def batch_publish_to_nervous_note(note_id: str, messages: list[typing.Any]) -> None:
     pass

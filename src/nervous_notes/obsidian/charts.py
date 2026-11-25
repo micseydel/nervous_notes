@@ -1,5 +1,6 @@
-import json
 from dataclasses import dataclass, asdict
+
+from ruamel.yaml import YAML
 
 
 @dataclass
@@ -47,8 +48,13 @@ class LineChart:
             "labels": self.labels,
             "series": [asdict(series_element) for series_element in self.series],
         }
-        # FIXME: use nice yaml instead of json
-        return f"```chart\n{json.dumps(chart)}\n```\n"
+        # FIXME: check about thread safety
+        yaml = YAML()
+        from io import StringIO
+        string_stream = StringIO()
+        yaml.dump(chart, string_stream)
+        # yaml.preserve_quotes = True
+        return f"```chart\n{string_stream.getvalue()}\n```\n"
 
 
 def simple_chart(labels: list[str], title: str, data: list[int],

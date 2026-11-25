@@ -131,31 +131,33 @@ class NoteAPI:
         self.upsert_markdown_lines(upserter)
 
     def upsert_markdown_lines(self, upserter: Callable[[list[str]], str | None]):
+        # FIXME - this should only open the file once! instead of get+set
         contents = self.get_file_contents()
         if contents is None:
             return None
 
         lines = string_to_genlines(contents)
-        # FIXME - this should only open the file once! instead of get+set
         frontmatter_start = next(lines)
-        if frontmatter_start != "---\n":
-            logging.warning(f"Expected frontmatter but first line was {frontmatter_start}")
-            return None
-
         frontmatter_lines = []
-        for line in lines:
-            if line == "---\n":
-                # done with frontmatter
-                break
-            frontmatter_lines.append(line)
+        if frontmatter_start == "---\n":
+            for line in lines:
+                if line == "---\n":
+                    # done with frontmatter
+                    break
+                frontmatter_lines.append(line)
+        else:
+            lines = itertools.chain([frontmatter_start], lines)
 
         frontmatter = ''.join(frontmatter_lines)
 
         updated_markdown = upserter(list(lines))
         if updated_markdown is not None:
-            self.set_file_contents(f"""---
+            if frontmatter_lines:
+                self.set_file_contents(f"""---
 {frontmatter}---
 {updated_markdown}""")
+            else:
+                self.set_file_contents(updated_markdown)
 
         return updated_markdown
 

@@ -155,7 +155,12 @@ class ScriptHarness:
             logging.exception(f"on_timer call failed {e}")
 
     def on_stop(self) -> None:
-        logging.info(f"stopping ScriptHarness")
+        if self.timers:
+            logging.info(f"stopping ScriptHarness for [[{self.my_note.note_name}]] with {len(self.timers)} timers")
+            for timer in self.timers.values():
+                timer.cancel()
+        else:
+            logging.info(f"stopping ScriptHarness for [[{self.my_note.note_name}]]")
 
     def on_other_message(self, message) -> None:
         try:

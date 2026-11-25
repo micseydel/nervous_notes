@@ -119,11 +119,10 @@ class NoteCompanionScriptsManager(NervousNote):
                             self.nervous_notes[maybe_note_name].tell("SCRIPT_MODIFIED")
                         except KeyError:
                             logging.warning(f"{maybe_note_name} was not in {list(self.nervous_notes.keys())}")
-                            raise
                         except ActorDeadError:
-                            # FIXME: do I need to log the exception here, or just an error?
-                            logging.exception(f"{maybe_note_name} is dead, could not send a FileModifiedEvent to it")
-                        logging.warning(f"NOT HOT RELOADING {message.src_path}")  # FIXME - it DOES get hotreloaded, doesn't it?
+                            logging.exception(f"{maybe_note_name} is dead, could not send a FileModifiedEvent to it - look for a recent traceback")
+                        except Exception as e:
+                            logging.error(f"NOT HOT RELOADING {message.src_path}, SOMETHING HAS GONE TERRIBLY WRONG", e)
                     else:
                         logging.warning(f"Path {message.src_path} not eligible for hot reloading, restart the app to reload")
                 else:
@@ -203,6 +202,7 @@ class ScriptedNoteHarness(ScriptHarness):
         return script
 
     def on_stop(self) -> None:
+        super().on_stop()
         logging.info(f"stopping ScriptedNoteHarness for [[{self.my_note.note_name}]]")
         try:
             for subordinate in self._scripts:

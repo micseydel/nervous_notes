@@ -3,7 +3,7 @@ import logging
 from pykka import ActorRef
 from watchdog.events import FileModifiedEvent, FileCreatedEvent
 
-from .nervous_note import NervousNote, MqttWrapper
+from .nervous_note import NervousNote, MqttNoteWrapper
 from .wrappers.note_api import NoteAPI
 from .wrappers.external_messages import MqttPublish
 from .wrappers.scripting import ScriptHarness
@@ -85,7 +85,7 @@ class NoteEmbeddedScript(NervousNote):
 
 
 class NoteEmbeddedScriptHarness(ScriptHarness):
-    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, nervous_note_router: ActorRef):
+    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttNoteWrapper, nervous_note_router: ActorRef):
         super().__init__(actor_ref, my_note, topic, mqtt, nervous_note_router, f"{my_note.note_path}#Code")
 
     def get_script(self) -> str:

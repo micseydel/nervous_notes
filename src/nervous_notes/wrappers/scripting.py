@@ -13,7 +13,7 @@ from pykka import ActorRef
 
 from ..util import Clock, TimeUtil
 from ..nervous_note_router import NervousNoteSubscription, PublishToNervousNote, BatchPublishToNervousNote
-from ..nervous_note import MqttWrapper
+from ..nervous_note import MqttNoteWrapper
 from ..wrappers.note_api import NoteAPI, datetimestamped_markdown_list_line, timestamped_markdown_list_line
 
 
@@ -34,7 +34,7 @@ class ScriptPath:
 class ScriptHarness:
     my_note: NoteAPI
 
-    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, nervous_note_router: ActorRef, script_path: ScriptPath):
+    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttNoteWrapper, nervous_note_router: ActorRef, script_path: ScriptPath):
         self.my_note = my_note
         self.script_path = script_path
         self.actor_ref = actor_ref

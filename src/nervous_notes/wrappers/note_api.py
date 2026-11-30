@@ -33,6 +33,9 @@ class PrimitiveNoteAPI:
     def already_exists(self) -> bool:
         return os.path.exists(self.note_path)
 
+    def close(self) -> None:
+        pass  # FIXME - to be used when the file is opened once in __init__ instead of opened and closed repeatedly
+
 
 def string_to_genlines(string):
     """

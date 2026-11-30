@@ -118,6 +118,7 @@ class ExternalMessages(pykka.ThreadingActor):
         topic = msg.topic
         payload = msg.payload
 
+        # FIXME: race condition?!
         topic_subscribers = self.subscribers[msg.topic]  # FIXME: wildcard wrappers
         if not topic_subscribers:
             logging.warning(f"Received an mqtt message of size {len(payload)} for topic {topic} but there are no subscribers ({self.subscribers})")

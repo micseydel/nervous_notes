@@ -7,7 +7,7 @@ from typing import TypeVar
 from pykka import ActorRef, ActorDeadError
 from watchdog.events import FileModifiedEvent, FileCreatedEvent
 
-from .nervous_note import NervousNote, MqttWrapper
+from .nervous_note import NervousNote, MqttNoteWrapper
 from .nervous_note_router import BatchPublishToNervousNote, PublishToNervousNote
 from .wrappers.note_api import NoteAPI
 from .wrappers.scripting import ScriptHarness, ScriptPath
@@ -93,6 +93,8 @@ class NoteCompanionScriptsManager(NervousNote):
         # FIXME: need to receive NEW file creations too! not just modified!
         self.scripts_watcher = FolderWatcher.start(self.scripts_dir, ".py", self.actor_ref)
 
+        # FIXME: this was intended to be libraries_dir, which is currently unused, but in retrospect this may fit IDE
+        #   imports better, or require less config, so need to revisit carefully
         sys.path.append(os.path.abspath(self.scripts_dir))
 
         python_scripts = [script for script in os.listdir(self.scripts_dir) if script.lower().endswith(".py")]
@@ -178,7 +180,7 @@ class NoteCompanionScriptsManager(NervousNote):
 
 
 class ScriptedNoteHarness(ScriptHarness):
-    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttWrapper, nervous_note_router: ActorRef, script_path: ScriptPath):
+    def __init__(self, actor_ref: ActorRef, my_note: NoteAPI, topic: str, mqtt: MqttNoteWrapper, nervous_note_router: ActorRef, script_path: ScriptPath):
         super().__init__(actor_ref, my_note, topic, mqtt, nervous_note_router, script_path)
         self._scripts = []
         self.script_scope["wake"] = self.__wake

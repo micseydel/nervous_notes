@@ -13,7 +13,7 @@ from .wrappers.external_messages import MqttPublish, MqttSubscription, MqttConfi
 from .wrappers.file_watcher import VaultWatcher, VaultNoteSubscription
 
 
-class MqttWrapper:
+class MqttNoteWrapper:
     def __init__(self, mqtt_actor: pykka.ActorRef, note_actor: pykka.ActorRef):
         self.mqtt_actor = mqtt_actor
         self.note_actor = note_actor
@@ -25,6 +25,7 @@ class MqttWrapper:
         self.mqtt_actor.tell(MqttSubscription(topic, self.note_actor))
 
 
+# FIXME "WN" -> "NN"?
 WN = TypeVar("WN", bound="NervousNote")
 
 
@@ -119,7 +120,7 @@ class NervousNote(pykka.ThreadingActor):
 
         # FIXME: sus out "topic" vs "default*"
         self.default_topic = self.topic = default_topic or _default_topic(self.support.vault_name, note_name)
-        self.mqtt = MqttWrapper(self.support.external_messages_actor_ref, self.actor_ref)
+        self.mqtt = MqttNoteWrapper(self.support.external_messages_actor_ref, self.actor_ref)
 
         self.note_path = os.path.join(self.support.vault_path, f"{note_name}.md")
 

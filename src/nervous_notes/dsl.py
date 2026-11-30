@@ -17,7 +17,7 @@ import pykka
 from .note_companion_script import TemplateScript
 from .util import TimeUtil, Clock
 
-from .nervous_note import MqttWrapper
+from .nervous_note import MqttNoteWrapper
 from .wrappers.note_api import datetimestamped_markdown_list_line, timestamped_markdown_list_line, NoteAPI
 
 
@@ -25,7 +25,7 @@ my_note: NoteAPI
 note_name: str
 topic: str
 default_topic: str
-mqtt: MqttWrapper
+mqtt: MqttNoteWrapper
 
 _clock = Clock()
 _timeutils = TimeUtil(_clock)
